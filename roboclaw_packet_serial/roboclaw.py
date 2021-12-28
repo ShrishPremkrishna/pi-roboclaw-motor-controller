@@ -6,12 +6,12 @@ import time
 class Roboclaw:
 	'Roboclaw Interface Class'
 	
-	def __init__(self, comport, rate, timeout=0.01, retries=3):
+	def __init__(self, comport, rate, timeout=0.01, retries=1):
 		self.comport = comport
 		self.rate = rate
-		self.timeout = timeout;
+		self.timeout = timeout
 		self._trystimeout = retries
-		self._crc = 0;
+		self._crc = 0
 
 	#Command Enums
 	class Cmd():
@@ -121,26 +121,37 @@ class Roboclaw:
 		return
 
 	def _sendcommand(self,address,command):
+		print("*** Send Command *** START")
 		self.crc_clear()
+		print("Clear self._crc", self._crc)
 		self.crc_update(address)
-		self._port.write((address).to_bytes(length=1, byteorder='little'))
+		print("Update address to self._crc", address, self._crc)
+		result = self._port.write(bytes([address]))
+		print("##Serial Writing Address", address, result)
 		self.crc_update(command)
-		self._port.write((command).to_bytes(length=1, byteorder='little'))
+		print("Update command to self._crc", command, self._crc)
+		result = self._port.write(bytes([command]))
+		print("##Serial Writing Command", command, result)
+		print("*** Send Command *** END")
 		return
 
 	def _readchecksumword(self):
 		data = self._port.read(2)
 		if len(data)==2:
-			crc = (ord(data[0])<<8) | ord(data[1])
+			crc = (ord(chr(data[0]))<<8) | ord(chr(data[1]))
 			return (1,crc)	
 		return (0,0)
 		
 	def _readbyte(self):
+		print("*** _readbyte *** START")
 		data = self._port.read(1)
+		print("##Serial Reading", data)
 		if len(data):
 			val = ord(data)
 			self.crc_update(val)
-			return (1,val)	
+			print("*** _readbyte *** END Pass")	
+			return (1,val)
+		print("*** _readbyte *** END Fail")
 		return (0,0)
 		
 	def _readword(self):
@@ -172,15 +183,22 @@ class Roboclaw:
 		return (0,0)
 
 	def _writebyte(self,val):
+		print("*** _writebyte *** START")
 		self.crc_update(val&0xFF)
-		self._port.write((val&0xFF).to_bytes(length=1, byteorder='little'))
+		print("Update val to self._crc", val&0xFF)
+		
+		result = self._port.write(bytes([val&0xFF]))
+		print("##Serial writing", val&0xFF, result)
+		print("*** _writebyte *** END")
 
 	def _writesbyte(self,val):
 		self._writebyte(val)
 
-	def _writeword(self,val):
+	def  _writeword(self,val):
+		print("*** _writeword *** START")
 		self._writebyte((val>>8)&0xFF)
 		self._writebyte(val&0xFF)
+		print("*** _writeword *** END")
 		
 	def _writesword(self,val):
 		self._writeword(val)
@@ -289,11 +307,14 @@ class Roboclaw:
 		return (0,0,0,0,0)
 
 	def _writechecksum(self):
+		print("*** writechecksum *** START")
 		self._writeword(self._crc&0xFFFF)
 		val = self._readbyte()
 		if(len(val)>0):
 			if val[0]:
+				print("*** writechecksum *** END True")
 				return True
+		print("*** writechecksum *** END False")
 		return False
 
 	def _write0(self,address,cmd):
@@ -306,13 +327,17 @@ class Roboclaw:
 		return False
 
 	def _write1(self,address,cmd,val):
+		print("*** write1 *** START")
 		trys=self._trystimeout
 		while trys:
+			print("Trys = ", str(trys))
 			self._sendcommand(address,cmd)
 			self._writebyte(val)
 			if self._writechecksum():
+				print("*** write1 *** END True")
 				return True
 			trys=trys-1
+		print("*** write1 *** END False")
 		return False
 
 	def _write11(self,address,cmd,val1,val2):
@@ -422,6 +447,7 @@ class Roboclaw:
 			self._writelong(val)
 			if self._writechecksum():
 				return True
+			print(str(trys))
 			trys=trys-1
 		return False
 
@@ -707,17 +733,19 @@ class Roboclaw:
 			self._sendcommand(address,self.Cmd.GETVERSION)
 			str = ""
 			passed = True
+			print("Trys = ", trys)
 			for i in range(0,48):
-				data = self._port.read(1)
+				data = self._port.read()
 				if len(data):
 					val = ord(data)
 					self.crc_update(val)
 					if(val==0):
 						break
-					str+=data[0]
+					str+=bytes([data[0]]).decode('utf-8')
 				else:
 					passed = False
 					break
+			print("Is passed = ", passed, str)
 			if passed:
 				crc = self._readchecksumword()
 				if crc[0]:
@@ -1029,8 +1057,9 @@ class Roboclaw:
 
 	def Open(self):
 		try:
-			self._port = serial.Serial(port=self.comport, baudrate=self.rate, timeout=1, interCharTimeout=self.timeout)
-		except:
+			self._port = serial.Serial(port=self.comport, baudrate=self.rate, timeout=5, interCharTimeout=self.timeout)
+		except BaseException as ex:
+			print(ex)
 			return 0
 		return 1
 
