@@ -6,12 +6,12 @@ import time
 class Roboclaw:
 	'Roboclaw Interface Class'
 	
-	def __init__(self, comport, rate, timeout=0.01, retries=1):
+	def __init__(self, comport, rate, timeout=0.01, retries=3):
 		self.comport = comport
 		self.rate = rate
-		self.timeout = timeout
+		self.timeout = timeout;
 		self._trystimeout = retries
-		self._crc = 0
+		self._crc = 0;
 
 	#Command Enums
 	class Cmd():
@@ -194,7 +194,7 @@ class Roboclaw:
 	def _writesbyte(self,val):
 		self._writebyte(val)
 
-	def  _writeword(self,val):
+	def _writeword(self,val):
 		print("*** _writeword *** START")
 		self._writebyte((val>>8)&0xFF)
 		self._writebyte(val&0xFF)
@@ -735,7 +735,7 @@ class Roboclaw:
 			passed = True
 			print("Trys = ", trys)
 			for i in range(0,48):
-				data = self._port.read()
+				data = self._port.read(1)
 				if len(data):
 					val = ord(data)
 					self.crc_update(val)
@@ -1057,7 +1057,7 @@ class Roboclaw:
 
 	def Open(self):
 		try:
-			self._port = serial.Serial(port=self.comport, baudrate=self.rate, timeout=0, interCharTimeout=self.timeout)
+			self._port = serial.Serial(port=self.comport, baudrate=self.rate, timeout=1, interCharTimeout=self.timeout)
 		except BaseException as ex:
 			print(ex)
 			return 0
